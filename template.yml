@@ -1,0 +1,182 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Generic analytics system for CloudFront logs (daily, weekly, monthly)
+Transform: AWS::Serverless-2016-10-31
+
+Parameters:
+  DeploymentStage:
+    Type: String
+    Default: Dev
+  LogBucketName:
+    Type: String
+    Description: S3 bucket containing CloudFront logs
+  LogPrefix:
+    Type: String
+    Description: Prefix/directory name where CloudFront logs are stored in the bucket
+    Default: cloudfront-logs/
+  DigestPrefix:
+    Type: String
+    Description: Prefix for storing digest/analytics files
+    Default: digest/
+  LambdaSrcPath:
+    Type: String
+    Default: ./lambda/
+
+
+Resources:
+
+  AnalyticsDailyCron:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: nodejs20.x
+      Handler: src/daily/cron.handler
+      CodeUri: !Ref LambdaSrcPath
+      Timeout: 180
+      Environment:
+        Variables:
+          LOG_BUCKET: !Ref LogBucketName
+          LOG_PREFIX: !Ref LogPrefix
+          DIGEST_PREFIX: !Ref DigestPrefix
+      Policies:
+        - S3CrudPolicy:
+            BucketName: !Ref LogBucketName
+      Events:
+        DailyLogDigestEvent:
+          Type: Schedule
+          Properties:
+            Schedule: cron(30 4 * * ? *)  # 04:30:00 UTC daily
+            Name: DailyLogDigestEvent
+            Enabled: true
+            RetryPolicy:
+              MaximumRetryAttempts: 3
+      
+
+
+  AnalyticsDailyGet:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: nodejs20.x
+      Handler: src/daily/get.handler
+      CodeUri: !Ref LambdaSrcPath
+      Timeout: 30
+      Environment:
+        Variables:
+          LOG_BUCKET: !Ref LogBucketName
+          DIGEST_PREFIX: !Ref DigestPrefix
+      Policies:
+        - S3ReadPolicy:
+            BucketName: !Ref LogBucketName
+      Events:
+        LambdaInvokeAPI:
+          Type: Api
+          Properties:
+            RestApiId: !Ref AnalyticsApi
+            Path: /daily
+            Method: get
+
+  # Weekly Analytics Functions
+  AnalyticsWeeklyCron:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: nodejs20.x
+      Handler: src/weekly/cron.handler
+      CodeUri: !Ref LambdaSrcPath
+      Timeout: 120
+      Environment:
+        Variables:
+          LOG_BUCKET: !Ref LogBucketName
+          DIGEST_PREFIX: !Ref DigestPrefix
+      Policies:
+        - S3CrudPolicy:
+            BucketName: !Ref LogBucketName
+      Events:
+        WeeklyLogDigestEvent:
+          Type: Schedule
+          Properties:
+            Schedule: cron(35 4 * * ? *)  # 04:35:00 UTC daily
+            Name: WeeklyLogDigestEvent
+            Enabled: true
+            RetryPolicy:
+              MaximumRetryAttempts: 3
+
+  AnalyticsWeeklyGet:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: nodejs20.x
+      Handler: src/weekly/get.handler
+      CodeUri: !Ref LambdaSrcPath
+      Timeout: 30
+      Environment:
+        Variables:
+          LOG_BUCKET: !Ref LogBucketName
+          DIGEST_PREFIX: !Ref DigestPrefix
+      Policies:
+        - S3ReadPolicy:
+            BucketName: !Ref LogBucketName
+      Events:
+        LambdaInvokeAPI:
+          Type: Api
+          Properties:
+            RestApiId: !Ref AnalyticsApi
+            Path: /weekly
+            Method: get
+
+
+
+  # Monthly Analytics Functions
+  AnalyticsMonthlyCron:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: nodejs20.x
+      Handler: src/monthly/cron.handler
+      CodeUri: !Ref LambdaSrcPath
+      Timeout: 120
+      Environment:
+        Variables:
+          LOG_BUCKET: !Ref LogBucketName
+          DIGEST_PREFIX: !Ref DigestPrefix
+      Policies:
+        - S3CrudPolicy:
+            BucketName: !Ref LogBucketName
+      Events:
+        MonthlyLogDigestEvent:
+          Type: Schedule
+          Properties:
+            Schedule: cron(40 4 * * ? *)  # 04:40:00 UTC daily
+            Name: MonthlyLogDigestEvent
+            Enabled: true
+            RetryPolicy:
+              MaximumRetryAttempts: 3
+
+  AnalyticsMonthlyGet:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: nodejs20.x
+      Handler: src/monthly/get.handler
+      CodeUri: !Ref LambdaSrcPath
+      Timeout: 30
+      Environment:
+        Variables:
+          LOG_BUCKET: !Ref LogBucketName
+          DIGEST_PREFIX: !Ref DigestPrefix
+      Policies:
+        - S3ReadPolicy:
+            BucketName: !Ref LogBucketName
+      Events:
+        LambdaInvokeAPI:
+          Type: Api
+          Properties:
+            RestApiId: !Ref AnalyticsApi
+            Path: /monthly
+            Method: get
+
+
+  AnalyticsApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      StageName: !Ref DeploymentStage
+      Variables:
+            Stage: !Ref DeploymentStage
+      Cors:
+        AllowMethods: "'OPTIONS,GET'"
+        AllowOrigin: "'*'"
+        AllowHeaders: "'Content-Type,X-Amz-Date,X-Amz-Security-Token,Authorization'"
