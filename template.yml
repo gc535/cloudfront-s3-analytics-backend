@@ -12,30 +12,37 @@ Parameters:
   LogPrefix:
     Type: String
     Description: Prefix/directory name where CloudFront logs are stored in the bucket
-    Default: cloudfront-logs/
   DigestPrefix:
     Type: String
     Description: Prefix for storing digest/analytics files
     Default: digest/
+  CloudFrontDistributionId:
+    Type: String
+    Description: CloudFront distribution ID for log file discovery
   LambdaSrcPath:
     Type: String
     Default: ./lambda/
 
+Globals:
+  Function:
+    Runtime: nodejs20.x
+    CodeUri: !Ref LambdaSrcPath
+    Environment:
+      Variables:
+        LOG_BUCKET: !Ref LogBucketName
+        DIGEST_PREFIX: !Ref DigestPrefix
 
 Resources:
 
   AnalyticsDailyCron:
     Type: AWS::Serverless::Function
     Properties:
-      Runtime: nodejs20.x
       Handler: src/daily/cron.handler
-      CodeUri: !Ref LambdaSrcPath
       Timeout: 180
       Environment:
         Variables:
-          LOG_BUCKET: !Ref LogBucketName
           LOG_PREFIX: !Ref LogPrefix
-          DIGEST_PREFIX: !Ref DigestPrefix
+          CLOUDFRONT_DISTRIBUTION_ID: !Ref CloudFrontDistributionId
       Policies:
         - S3CrudPolicy:
             BucketName: !Ref LogBucketName
@@ -54,14 +61,8 @@ Resources:
   AnalyticsDailyGet:
     Type: AWS::Serverless::Function
     Properties:
-      Runtime: nodejs20.x
       Handler: src/daily/get.handler
-      CodeUri: !Ref LambdaSrcPath
       Timeout: 30
-      Environment:
-        Variables:
-          LOG_BUCKET: !Ref LogBucketName
-          DIGEST_PREFIX: !Ref DigestPrefix
       Policies:
         - S3ReadPolicy:
             BucketName: !Ref LogBucketName
@@ -77,14 +78,8 @@ Resources:
   AnalyticsWeeklyCron:
     Type: AWS::Serverless::Function
     Properties:
-      Runtime: nodejs20.x
       Handler: src/weekly/cron.handler
-      CodeUri: !Ref LambdaSrcPath
       Timeout: 120
-      Environment:
-        Variables:
-          LOG_BUCKET: !Ref LogBucketName
-          DIGEST_PREFIX: !Ref DigestPrefix
       Policies:
         - S3CrudPolicy:
             BucketName: !Ref LogBucketName
@@ -101,14 +96,8 @@ Resources:
   AnalyticsWeeklyGet:
     Type: AWS::Serverless::Function
     Properties:
-      Runtime: nodejs20.x
       Handler: src/weekly/get.handler
-      CodeUri: !Ref LambdaSrcPath
       Timeout: 30
-      Environment:
-        Variables:
-          LOG_BUCKET: !Ref LogBucketName
-          DIGEST_PREFIX: !Ref DigestPrefix
       Policies:
         - S3ReadPolicy:
             BucketName: !Ref LogBucketName
@@ -126,14 +115,8 @@ Resources:
   AnalyticsMonthlyCron:
     Type: AWS::Serverless::Function
     Properties:
-      Runtime: nodejs20.x
       Handler: src/monthly/cron.handler
-      CodeUri: !Ref LambdaSrcPath
       Timeout: 120
-      Environment:
-        Variables:
-          LOG_BUCKET: !Ref LogBucketName
-          DIGEST_PREFIX: !Ref DigestPrefix
       Policies:
         - S3CrudPolicy:
             BucketName: !Ref LogBucketName
@@ -150,14 +133,8 @@ Resources:
   AnalyticsMonthlyGet:
     Type: AWS::Serverless::Function
     Properties:
-      Runtime: nodejs20.x
       Handler: src/monthly/get.handler
-      CodeUri: !Ref LambdaSrcPath
       Timeout: 30
-      Environment:
-        Variables:
-          LOG_BUCKET: !Ref LogBucketName
-          DIGEST_PREFIX: !Ref DigestPrefix
       Policies:
         - S3ReadPolicy:
             BucketName: !Ref LogBucketName
@@ -180,3 +157,10 @@ Resources:
         AllowMethods: "'OPTIONS,GET'"
         AllowOrigin: "'*'"
         AllowHeaders: "'Content-Type,X-Amz-Date,X-Amz-Security-Token,Authorization'"
+
+Outputs:
+  AnalyticsApi:
+    Description: API Gateway endpoint URL for Analytics API
+    Value: !Sub "https://${AnalyticsApi}.execute-api.${AWS::Region}.amazonaws.com/${DeploymentStage}"
+    Export:
+      Name: !Sub "${AWS::StackName}-AnalyticsApi"

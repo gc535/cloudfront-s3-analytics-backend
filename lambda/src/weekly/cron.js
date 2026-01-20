@@ -7,6 +7,12 @@ const s3Client = new S3Client({});
 const LOG_BUCKET = process.env.LOG_BUCKET;
 const DIGEST_PREFIX = process.env.DIGEST_PREFIX;
 
+// Helper function to normalize prefix: ensures it ends with '/' if not empty
+const normalizePrefix = (prefix) => {
+  if (!prefix) return prefix;
+  return prefix.endsWith('/') ? prefix : `${prefix}/`;
+};
+
 const getWeekEndDate = (date) => {
 
   const weekEnd = new Date(date);
@@ -26,10 +32,12 @@ const getWeekStartDate = (date) => {
 };
 
 const loadDailyDigest = async (dateStr) => {
+  // Normalize DIGEST_PREFIX to ensure proper path construction
+  const normalizedDigestPrefix = normalizePrefix(DIGEST_PREFIX);
   try {
     const getCommand = new GetObjectCommand({
       Bucket: LOG_BUCKET,
-      Key: `${DIGEST_PREFIX}daily/${dateStr}_v_${LATEST_VERSION}.json`
+      Key: `${normalizedDigestPrefix}daily/${dateStr}_v_${LATEST_VERSION}.json`
     });
     const response = await s3Client.send(getCommand);
     return JSON.parse(await response.Body.transformToString());
@@ -41,9 +49,11 @@ const loadDailyDigest = async (dateStr) => {
 
 
 const saveWeeklyDigest = async (weekEndStr, digest) => {
+  // Normalize DIGEST_PREFIX to ensure proper path construction
+  const normalizedDigestPrefix = normalizePrefix(DIGEST_PREFIX);
   const putCommand = new PutObjectCommand({
     Bucket: LOG_BUCKET,
-    Key: `${DIGEST_PREFIX}weekly/${weekEndStr}_v_${LATEST_VERSION}.json`,
+    Key: `${normalizedDigestPrefix}weekly/${weekEndStr}_v_${LATEST_VERSION}.json`,
     Body: JSON.stringify(digest),
     ContentType: 'application/json'
   });

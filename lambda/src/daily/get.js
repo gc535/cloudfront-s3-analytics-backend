@@ -6,9 +6,17 @@ const s3Client = new S3Client({});
 const LOG_BUCKET = process.env.LOG_BUCKET;
 const DIGEST_PREFIX = process.env.DIGEST_PREFIX;
 
+// Helper function to normalize prefix: ensures it ends with '/' if not empty
+const normalizePrefix = (prefix) => {
+  if (!prefix) return prefix;
+  return prefix.endsWith('/') ? prefix : `${prefix}/`;
+};
 
 exports.handler = async (event) => {
   try {
+    // Normalize DIGEST_PREFIX to ensure proper path construction
+    const normalizedDigestPrefix = normalizePrefix(DIGEST_PREFIX);
+    
     const queryParams = event.queryStringParameters || {};
     
     // Default to 7 days, cap at 14 days, invalid input defaults to 14
@@ -33,7 +41,7 @@ exports.handler = async (event) => {
       try {
         const getCommand = new GetObjectCommand({
           Bucket: LOG_BUCKET,
-          Key: `${DIGEST_PREFIX}daily/${dateStr}_v_${LATEST_VERSION}.json`
+          Key: `${normalizedDigestPrefix}daily/${dateStr}_v_${LATEST_VERSION}.json`
         });
 
         const response = await s3Client.send(getCommand);

@@ -6,6 +6,12 @@ const s3Client = new S3Client({});
 const LOG_BUCKET = process.env.LOG_BUCKET;
 const DIGEST_PREFIX = process.env.DIGEST_PREFIX;
 
+// Helper function to normalize prefix: ensures it ends with '/' if not empty
+const normalizePrefix = (prefix) => {
+  if (!prefix) return prefix;
+  return prefix.endsWith('/') ? prefix : `${prefix}/`;
+};
+
 const getWeekEndDate = (date) => {
   // Get the Saturday (end of current week) for the given date
   // This could be today if it's Saturday, or a future date if it's Sunday-Friday
@@ -19,6 +25,9 @@ const getWeekEndDate = (date) => {
 
 exports.handler = async (event) => {
   try {
+    // Normalize DIGEST_PREFIX to ensure proper path construction
+    const normalizedDigestPrefix = normalizePrefix(DIGEST_PREFIX);
+    
     const queryParams = event.queryStringParameters || {};
 
     // Default to 4 weeks, cap at 12 weeks, invalid input defaults to 12
@@ -39,7 +48,7 @@ exports.handler = async (event) => {
       try {
         const getCommand = new GetObjectCommand({
           Bucket: LOG_BUCKET,
-          Key: `${DIGEST_PREFIX}weekly/${targetWeekEndDateStr}_v_${LATEST_VERSION}.json`
+          Key: `${normalizedDigestPrefix}weekly/${targetWeekEndDateStr}_v_${LATEST_VERSION}.json`
         });
 
         const response = await s3Client.send(getCommand);

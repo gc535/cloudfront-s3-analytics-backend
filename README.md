@@ -1,143 +1,79 @@
 # Analytics Backend
 
-A generic analytics backend system for processing CloudFront logs and generating daily, weekly, and monthly analytics.
+Generic analytics backend system for processing CloudFront logs and generating daily, weekly, and monthly analytics.
 
-## Overview
+## Quick Start
 
-This stack provides:
-- **Daily Analytics**: Processes CloudFront logs daily and generates analytics digests
-- **Weekly Analytics**: Aggregates daily analytics into weekly summaries
-- **Monthly Analytics**: Aggregates daily analytics into monthly summaries
-- **REST API**: HTTP endpoints to retrieve analytics data
-
-## Deployment
-
-### Prerequisites
-
-1. AWS SAM CLI installed
-2. Node.js and npm installed
-3. AWS credentials configured
-
-### Setup
-
-1. Install dependencies:
+1. **Install Lambda dependencies:**
 ```bash
-cd ./lambda
+cd lambda
 npm install
 cd ..
 ```
 
-2. Deploy using SAM CLI:
+2. **Deploy using the deployment script:**
 ```bash
-sam build
-sam deploy --guided
+./deploy.sh \
+  --stack-name AnalyticsDomain1 \
+  --log-bucket your-log-bucket \
+  --cloudfront-id E31ALREDKYYBNC \
+  --log-prefix cloudfront-logs/
 ```
 
-Or with parameters:
+## Deployment Script Usage
+
 ```bash
-sam deploy \
-  --parameter-overrides \
-    LogBucketName=your-log-bucket \
-    LogPrefix=cloudfront-logs/ \
-    DigestPrefix=digest/ \
-    DeploymentStage=Prod
+./deploy.sh [OPTIONS]
 ```
 
-### Deploying for Multiple Domains
+### Required Parameters
+- `-s, --stack-name NAME` - CloudFormation stack name
+- `-b, --log-bucket NAME` - S3 bucket containing CloudFront logs
+- `-c, --cloudfront-id ID` - CloudFront distribution ID
+- `-p, --log-prefix PREFIX` - Log prefix in bucket (e.g., `cloudfront-logs/`)
 
-To deploy this stack for multiple domains/websites, deploy separate stack instances with different parameters:
+### Optional Parameters
+- `-d, --digest-prefix PREFIX` - Digest prefix in bucket (default: `digest/`)
+- `-t, --stage STAGE` - Deployment stage (default: `Dev`)
+- `-r, --region REGION` - AWS region (default: `us-east-2`)
+- `--skip-build` - Skip `sam build` step
 
+### Examples
+
+Deploy for a single domain:
+```bash
+./deploy.sh -s AnalyticsDomain1 -b my-logs-bucket -c E31ALREDKYYBNC -p cloudfront-logs/
+```
+
+Deploy for production with custom prefixes:
+```bash
+./deploy.sh \
+  -s AnalyticsDomain1 \
+  -b my-logs-bucket \
+  -c E31ALREDKYYBNC \
+  -p logs/cloudfront/ \
+  -d analytics/ \
+  -t Prod
+```
+
+Deploy for multiple domains (run separately for each):
 ```bash
 # Domain 1
-sam deploy --stack-name AnalyticsDomain1 \
-  --parameter-overrides \
-    LogBucketName=domain1-log-bucket \
-    LogPrefix=cloudfront-logs/ \
-    DigestPrefix=digest/ \
-    DeploymentStage=Prod
+./deploy.sh -s AnalyticsDomain1 -b domain1-logs -c E31ALREDKYYBNC -p cloudfront-logs/
 
 # Domain 2
-sam deploy --stack-name AnalyticsDomain2 \
-  --parameter-overrides \
-    LogBucketName=domain2-log-bucket \
-    LogPrefix=logs/cloudfront/ \
-    DigestPrefix=digest/ \
-    DeploymentStage=Prod
+./deploy.sh -s AnalyticsDomain2 -b domain2-logs -c E123EXAMPLE456 -p logs/cloudfront/
 ```
 
 ## API Endpoints
 
-After deployment, the API Gateway will provide endpoints:
+After deployment, the API Gateway provides:
+- `GET /daily?days=7` - Daily analytics
+- `GET /weekly?weeks=4` - Weekly analytics
+- `GET /monthly?months=6` - Monthly analytics
 
-- `GET /daily?days=7` - Get daily analytics
-- `GET /weekly?weeks=4` - Get weekly analytics
-- `GET /monthly?months=6` - Get monthly analytics
+## Prerequisites
 
-### Query Parameters
-
-- `days` (for `/daily`): Number of days to retrieve (default: 7, max: 14)
-- `weeks` (for `/weekly`): Number of weeks to retrieve (default: 4, max: 12)
-- `months` (for `/monthly`): Number of months to retrieve (default: 6, max: 12)
-
-## Architecture
-
-### Scheduled Functions (Cron Jobs)
-
-- **Daily Cron** (04:30 UTC): Processes yesterday's CloudFront logs
-- **Weekly Cron** (04:35 UTC): Aggregates daily digests into weekly summaries
-- **Monthly Cron** (04:40 UTC): Aggregates daily digests into monthly summaries
-
-### API Functions
-
-- **Daily Get**: Retrieves daily analytics digests
-- **Weekly Get**: Retrieves weekly analytics digests
-- **Monthly Get**: Retrieves monthly analytics digests
-
-### S3 Structure
-
-Analytics digests are stored in the log bucket with the following structure:
-```
-{DigestPrefix}daily/{date}_v{version}.json
-{DigestPrefix}weekly/{weekEndDate}_v{version}.json
-{DigestPrefix}monthly/{monthEndDate}_v{version}.json
-```
-
-Example:
-```
-digest/daily/2025-01-15_v1.json
-digest/weekly/2025-01-18_v1.json
-digest/monthly/2025-01-31_v1.json
-```
-
-## CloudFront Log Requirements
-
-CloudFront logs should be in the standard CloudFront log format, stored in S3 with the pattern:
-```
-{LogPrefix}{CloudFrontDistributionId}.{YYYY-MM-DD}-{HH}.{random}.gz
-```
-
-Example:
-```
-cloudfront-logs/E31ALREDKYYBNC.2025-01-15-04.abc123.gz
-```
-
-The Lambda functions automatically discover logs by matching the prefix pattern.
-
-## Configuration
-
-### Environment Variables
-
-For daily cron function, you can configure:
-- `CLOUDFRONT_DISTRIBUTION_ID`: CloudFront distribution ID for log file discovery (default: 'E31ALREDKYYBNC')
-
-Note: Update the `CLOUDFRONT_DISTRIBUTION_ID` constant in `lambda/src/daily/cron.js` or set it via environment variable if needed.
-
-## Notes
-
-- The schema should be backward compatible - keep this in mind during development
-- Logs are processed with a 1-day delay (yesterday's logs)
-- Weekly and monthly aggregations depend on daily digests being available
-
-## License
-
-MIT
+- AWS SAM CLI installed
+- Node.js and npm installed
+- AWS credentials configured (`aws configure` or environment variables)

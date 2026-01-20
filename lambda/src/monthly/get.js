@@ -6,6 +6,12 @@ const s3Client = new S3Client({});
 const LOG_BUCKET = process.env.LOG_BUCKET;
 const DIGEST_PREFIX = process.env.DIGEST_PREFIX;
 
+// Helper function to normalize prefix: ensures it ends with '/' if not empty
+const normalizePrefix = (prefix) => {
+  if (!prefix) return prefix;
+  return prefix.endsWith('/') ? prefix : `${prefix}/`;
+};
+
 const getMonthEndDate = (date) => {
   const monthEnd = new Date(date.getFullYear(), date.getMonth() + 1, 0);
   monthEnd.setHours(23, 59, 59, 999);
@@ -14,6 +20,9 @@ const getMonthEndDate = (date) => {
 
 exports.handler = async (event) => {
   try {
+    // Normalize DIGEST_PREFIX to ensure proper path construction
+    const normalizedDigestPrefix = normalizePrefix(DIGEST_PREFIX);
+    
     const queryParams = event.queryStringParameters || {};
     
     // Default to 6 months, cap at 12 months, invalid input defaults to 12
@@ -34,7 +43,7 @@ exports.handler = async (event) => {
       try {
         const getCommand = new GetObjectCommand({
           Bucket: LOG_BUCKET,
-          Key: `${DIGEST_PREFIX}monthly/${targetMonthEndDateStr}_v_${LATEST_VERSION}.json`
+          Key: `${normalizedDigestPrefix}monthly/${targetMonthEndDateStr}_v_${LATEST_VERSION}.json`
         });
 
         const response = await s3Client.send(getCommand);

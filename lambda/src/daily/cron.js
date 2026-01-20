@@ -10,13 +10,24 @@ const analyzer = getAnalyzer(LATEST_VERSION);
 const LOG_BUCKET = process.env.LOG_BUCKET;
 const LOG_PREFIX = process.env.LOG_PREFIX;
 const DIGEST_PREFIX = process.env.DIGEST_PREFIX;
-// TODO: Make this configurable via environment variable
+const CLOUDFRONT_DISTRIBUTION_ID = process.env.CLOUDFRONT_DISTRIBUTION_ID;
+
+if (!CLOUDFRONT_DISTRIBUTION_ID) {
+  throw new Error('CLOUDFRONT_DISTRIBUTION_ID environment variable is required');
+}
+
+// Helper function to normalize prefix: ensures it ends with '/' if not empty
+const normalizePrefix = (prefix) => {
+  if (!prefix) return prefix;
+  return prefix.endsWith('/') ? prefix : `${prefix}/`;
+};
 
 const listLogFiles = async (dateStr) => {
   // Use prefix matching: CLOUDFRONT_ID.DATE (e.g., "E31ALREDKYYBNC.2025-03-27")
   // This matches all hourly log files for the date: "E31ALREDKYYBNC.2025-03-27-04.xxx.gz"
-  const CLOUDFRONT_DISTRIBUTION_ID = 'E31ALREDKYYBNC';
-  const prefix = `${LOG_PREFIX}${CLOUDFRONT_DISTRIBUTION_ID}.${dateStr}`;
+  // Normalize LOG_PREFIX to ensure proper path construction
+  const normalizedLogPrefix = normalizePrefix(LOG_PREFIX);
+  const prefix = `${normalizedLogPrefix}${CLOUDFRONT_DISTRIBUTION_ID}.${dateStr}`;
   console.log(`[INFO]:Listing log files with prefix: ${prefix}`);
   
   let matchedFiles = [];
@@ -48,9 +59,11 @@ const listLogFiles = async (dateStr) => {
 };
 
 const saveDigest = async (dateStr, digest) => {
+  // Normalize DIGEST_PREFIX to ensure proper path construction
+  const normalizedDigestPrefix = normalizePrefix(DIGEST_PREFIX);
   const putCommand = new PutObjectCommand({
     Bucket: LOG_BUCKET,
-    Key: `${DIGEST_PREFIX}daily/${dateStr}_v_${LATEST_VERSION}.json`,
+    Key: `${normalizedDigestPrefix}daily/${dateStr}_v_${LATEST_VERSION}.json`,
     Body: JSON.stringify(digest),
     ContentType: 'application/json'
   });
